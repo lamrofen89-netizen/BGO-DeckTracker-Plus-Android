@@ -60,3 +60,21 @@ dependencies {
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
+dependencies {
+    val composeBom = platform("androidx.compose:compose-bom:2026.09.00")
+
+    implementation(composeBom)
+
+    // Android Compose
+    implementation("androidx.activity:activity-compose:1.13.0")
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.ui:ui-tooling-preview")
+    implementation("androidx.compose.material3:material3")
+
+    // Coil 3: загрузка изображений карт
+    implementation("io.coil-kt.coil3:coil-compose:3.3.0")
+    implementation("io.coil-kt.coil3:coil-network-okhttp:3.3.0")
+
+    // Debug tools
+    debugImplementation("androidx.compose.ui:ui-tooling")
+}
