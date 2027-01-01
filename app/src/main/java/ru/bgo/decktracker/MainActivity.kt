@@ -7,17 +7,51 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-class MainActivity : ComponentActivity() {
+private data class AppSection(
+    val title: String,
+    val description: String,
+    val symbol: String
+)
 
+private val sections = listOf(
+    AppSection(
+        title = "Колоды",
+        description = "Создание, импорт и управление колодами.",
+        symbol = "▤"
+    ),
+    AppSection(
+        title = "Карты",
+        description = "Каталог карт, героев и поиск.",
+        symbol = "▦"
+    ),
+    AppSection(
+        title = "Анализ",
+        description = "Статистика, синергии и проверка состава колоды.",
+        symbol = "◫"
+    ),
+    AppSection(
+        title = "Помощник",
+        description = "Рекомендации и помощь в создании колод.",
+        symbol = "✧"
+    )
+)
+
+class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -29,34 +63,79 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun DeckTrackerApp() {
+    var selectedSection by rememberSaveable {
+        mutableIntStateOf(0)
+    }
+
     MaterialTheme {
-        Surface(
-            modifier = Modifier.fillMaxSize()
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Text(
-                    text = "BGO DeckTracker Plus",
-                    style = MaterialTheme.typography.headlineMedium
-                )
-
-                Text(
-                    text = "Android Edition · 0.1.0",
-                    modifier = Modifier.padding(top = 12.dp)
-                )
-
-                Button(
-                    onClick = {},
-                    modifier = Modifier.padding(top = 24.dp)
-                ) {
-                    Text("Проект создаётся")
+        Scaffold(
+            bottomBar = {
+                NavigationBar {
+                    sections.forEachIndexed { index, section ->
+                        NavigationBarItem(
+                            selected = selectedSection == index,
+                            onClick = {
+                                selectedSection = index
+                            },
+                            icon = {
+                                Text(section.symbol)
+                            },
+                            label = {
+                                Text(section.title)
+                            }
+                        )
+                    }
                 }
             }
+        ) { innerPadding ->
+            SectionScreen(
+                section = sections[selectedSection],
+                modifier = Modifier.padding(innerPadding)
+            )
+        }
+    }
+}
+
+@Composable
+private fun SectionScreen(
+    section: AppSection,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = section.symbol,
+                style = MaterialTheme.typography.displayLarge,
+                color = MaterialTheme.colorScheme.primary
+            )
+
+            Text(
+                text = section.title,
+                style = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier.padding(top = 16.dp)
+            )
+
+            Text(
+                text = section.description,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.padding(top = 12.dp)
+            )
+
+            Text(
+                text = "Раздел находится в разработке",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.secondary,
+                modifier = Modifier.padding(top = 32.dp)
+            )
         }
     }
 }
