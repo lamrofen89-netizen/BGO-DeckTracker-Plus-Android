@@ -1,267 +1,164 @@
 package ru.bgo.decktracker
 
-import android.content.Context
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.Card as MaterialCard
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import ru.bgo.decktracker.data.Card
+import coil3.compose.AsyncImage
 import ru.bgo.decktracker.data.CardRepository
 import java.util.Locale
 
-private data class AnalysisData(
-    val hero: Card?,
-    val total: Int,
-    val uniqueTypes: Int,
-    val averageMana: Double,
-    val curve: Map<String, Int>,
-    val types: Map<String, Int>,
-    val elements: Map<String, Int>,
-    val warnings: List<String>,
-    val cards: List<Pair<Card, Int>>
-)
+private val palette = listOf(0xFF6750A4, 0xFF26A69A, 0xFFEF6C00, 0xFFD81B60, 0xFF1E88E5, 0xFF7CB342)
+    .map { Color(it) }
+private val typeNames = mapOf("creature" to "Существа", "spell" to "Заклинания",
+    "amulet" to "Амулеты", "weapon" to "Оружие", "armor" to "Броня")
+private val elementNames = mapOf("dark" to "Тьма", "forest" to "Лес", "mountain" to "Горы",
+    "neutral" to "Нейтральные", "steppe" to "Степь", "swamp" to "Болото")
+private val rarityNames = mapOf("common" to "Обычные", "uncommon" to "Необычные",
+    "rare" to "Редкие", "ultrarare" to "Ультраредкие")
 
-private fun buildAnalysis(
-    allCards: List<Card>,
-    heroId: String?,
-    deckCounts: Map<String, Int>
-): AnalysisData {
-    val byId = allCards.associateBy { it.id }
-    val hero = heroId?.let(byId::get)
-    val cards = deckCounts.mapNotNull { (id, count) ->
-        val card = byId[id]
-        if (card != null && count > 0) card to count else null
-    }.sortedWith(compareBy({ it.first.mana }, { it.first.nameRu }))
-
-    val total = cards.sumOf { it.second }
-    val averageMana = if (total == 0) 0.0 else
-        cards.sumOf { (card, count) -> card.mana * count }.toDouble() / total
-
-    val curve = linkedMapOf("0" to 0, "1" to 0, "2" to 0, "3" to 0, "4" to 0, "5+" to 0)
-    cards.forEach { (card, count) ->
-        val key = if (card.mana >= 5) "5+" else card.mana.coerceAtLeast(0).toString()
-        curve[key] = (curve[key] ?: 0) + count
-    }
-
-    val typeLabels = mapOf(
-        "creature" to "Существа",
-        "spell" to "Заклинания",
-        "amulet" to "Амулеты",
-        "weapon" to "Оружие",
-        "armor" to "Броня"
-    )
-    val types = linkedMapOf<String, Int>()
-    cards.forEach { (card, count) ->
-        val label = typeLabels[card.type] ?: card.type.ifBlank { "Другие" }
-        types[label] = (types[label] ?: 0) + count
-    }
-
-    val elementLabels = mapOf(
-        "dark" to "Тьма",
-        "forest" to "Лес",
-        "mountain" to "Горы",
-        "neutral" to "Нейтральные",
-        "steppe" to "Степь",
-        "swamp" to "Болото"
-    )
-    val elements = linkedMapOf<String, Int>()
-    cards.forEach { (card, count) ->
-        val label = elementLabels[card.element] ?: card.element.ifBlank { "Неизвестно" }
-        elements[label] = (elements[label] ?: 0) + count
-    }
-
-    val warnings = mutableListOf<String>()
-    if (hero == null) warnings += "Герой не выбран."
-    if (total < 40) warnings += "Не хватает ${40 - total} карт до минимального размера."
-    if (total > 60) warnings += "Колода превышает максимум на ${total - 60} карт."
-    if (cards.size > 80) warnings += "Превышен лимит уникальных типов карт (80)."
-
-    cards.forEach { (card, count) ->
-        if (count > card.maxInDeck) {
-            warnings += "${card.nameRu}: ${count} копий при лимите ${card.maxInDeck}."
-        }
-        if (hero != null && card.type != "hero" && card.element !in hero.deckElements) {
-            warnings += "${card.nameRu}: стихия не входит в допустимые стихии героя."
+@Composable
+private fun Panel(title: String, content: @Composable ColumnScope.() -> Unit) {
+    ElevatedCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            content()
         }
     }
+}
 
-    if (warnings.isEmpty()) {
-        warnings += "Базовые ограничения колоды соблюдены."
+@Composable
+private fun Donut(title: String, parts: List<Pair<String, Int>>) = Panel(title) {
+    val total = parts.sumOf { it.second }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(120.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize().padding(10.dp)) {
+                var start = -90f
+                parts.forEachIndexed { i, part ->
+                    val sweep = 360f * part.second / total
+                    drawArc(palette[i % palette.size], start, sweep, false, style = Stroke(18.dp.toPx()))
+                    start += sweep
+                }
+            }
+            Text("$total", style = MaterialTheme.typography.headlineSmall)
+        }
+        Column(Modifier.padding(start = 16.dp)) {
+            parts.forEachIndexed { i, (name, count) ->
+                Text("● $name: $count (${count * 100 / total}%)", color = palette[i % palette.size])
+            }
+        }
     }
-
-    return AnalysisData(
-        hero = hero,
-        total = total,
-        uniqueTypes = cards.size,
-        averageMana = averageMana,
-        curve = curve,
-        types = types,
-        elements = elements,
-        warnings = warnings,
-        cards = cards
-    )
 }
 
 @Composable
 fun AnalysisScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    // AnalysisScreen is recreated when the user returns to this navigation section,
-    // so the current saved deck is read again after edits in the builder.
-    val data = remember {
-        val allCards = CardRepository(context).loadCards()
-        val prefs = context.getSharedPreferences("deck", Context.MODE_PRIVATE)
-        val heroId = prefs.getString("hero", null)
-        val counts = prefs.getString("cards", "").orEmpty()
-            .split(",")
-            .mapNotNull { token ->
-                if (":" !in token) return@mapNotNull null
-                val id = token.substringBefore(":").trim()
-                val count = token.substringAfter(":").toIntOrNull()
-                if (id.isBlank() || count == null || count <= 0) null else id to count
-            }.toMap()
-        buildAnalysis(allCards, heroId, counts)
-    }
+    val catalog = remember { CardRepository(context).loadCards().associateBy { it.id } }
+    var active by remember { mutableStateOf(DeckStore.active(context)) }
+    var cost by remember { mutableStateOf<Int?>(null) }
+    var drawn by remember { mutableFloatStateOf(4f) }
+
+    val hero = catalog[active?.hero]
+    val entries = active?.cards.orEmpty().mapNotNull { (id, n) -> catalog[id]?.let { it to n } }
+        .sortedWith(compareBy({ it.first.mana }, { it.first.nameRu }))
+    val total = entries.sumOf { it.second }
+    fun group(names: Map<String, String>, key: (ru.bgo.decktracker.data.Card) -> String) =
+        entries.groupBy { key(it.first) }
+            .map { (k, list) -> (names[k] ?: k) to list.sumOf { it.second } }
+            .sortedByDescending { it.second }
+    val curve = (0..6).map { c -> entries.filter { it.first.mana.coerceIn(0, 6) == c }.sumOf { it.second } }
 
     LazyColumn(
-        modifier = modifier.fillMaxSize().padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier.fillMaxSize().padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(vertical = 12.dp)
     ) {
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Анализ колоды", style = MaterialTheme.typography.headlineMedium)
-                Text(
-                    data.hero?.nameRu ?: "Выберите героя и добавьте карты в конструкторе",
-                    color = MaterialTheme.colorScheme.secondary
-                )
-            }
+        item { DeckPicker(context, active, { active = it; cost = null }) }
+        if (total == 0) {
+            item { Text("Выберите колоду с картами или соберите её во вкладке «Колоды».") }
+            return@LazyColumn
         }
-
         item {
-            MaterialCard {
-                Column(
-                    Modifier.fillMaxWidth().padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text("Основные показатели", style = MaterialTheme.typography.titleLarge)
-                    MetricRow("Всего карт", "${data.total} / 40–60")
-                    MetricRow("Уникальных карт", data.uniqueTypes.toString())
-                    MetricRow(
-                        "Средняя стоимость",
-                        String.format(Locale.US, "%.2f", data.averageMana)
-                    )
-                    LinearProgressIndicator(
-                        progress = { (data.total / 60f).coerceIn(0f, 1f) },
-                        modifier = Modifier.fillMaxWidth().height(8.dp)
-                    )
-                }
-            }
-        }
-
-        item {
-            MaterialCard {
-                Column(
-                    Modifier.fillMaxWidth().padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text("Кривая стоимости", style = MaterialTheme.typography.titleLarge)
-                    val maximum = (data.curve.values.maxOrNull() ?: 0).coerceAtLeast(1)
-                    data.curve.forEach { (cost, count) ->
-                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            MetricRow("Стоимость $cost", count.toString())
-                            LinearProgressIndicator(
-                                progress = { count / maximum.toFloat() },
-                                modifier = Modifier.fillMaxWidth().height(7.dp)
-                            )
+            ElevatedCard(Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    AsyncImage(hero?.imageUrl, hero?.nameRu, Modifier.size(80.dp, 112.dp))
+                    Column(Modifier.padding(start = 16.dp)) {
+                        Text(hero?.nameRu.orEmpty(), style = MaterialTheme.typography.titleLarge)
+                        val average = entries.sumOf { it.first.mana * it.second }.toDouble() / total
+                        Text("Карт: $total · уникальных: ${entries.size}")
+                        Text("Средняя стоимость: ${String.format(Locale.US, "%.2f", average)}")
+                        val problem = when {
+                            total < 40 -> "Не хватает ${40 - total} карт"
+                            total > 60 -> "Лишних карт: ${total - 60}"
+                            entries.size > 80 -> "Больше 80 разных карт"
+                            entries.any { it.second > it.first.maxInDeck } -> "Превышен лимит копий"
+                            hero != null && entries.any { it.first.element !in hero.deckElements } ->
+                                "Есть карты чужой стихии"
+                            else -> null
                         }
+                        Text(
+                            problem?.let { "⚠ $it" } ?: "✓ Готова к игре",
+                            color = if (problem == null) palette[1] else MaterialTheme.colorScheme.error
+                        )
                     }
                 }
             }
         }
-
-        item { BreakdownCard("Типы карт", data.types) }
-        item { BreakdownCard("Стихии", data.elements) }
-
         item {
-            MaterialCard {
-                Column(
-                    Modifier.fillMaxWidth().padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text("Проверка ограничений", style = MaterialTheme.typography.titleLarge)
-                    data.warnings.forEach { Text("• $it") }
-                }
-            }
-        }
-
-        item {
-            MaterialCard {
-                Column(
-                    Modifier.fillMaxWidth().padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text("Состав колоды", style = MaterialTheme.typography.titleLarge)
-                    if (data.cards.isEmpty()) {
-                        Text("Колода пока пуста.")
-                    } else {
-                        data.cards.forEach { (card, count) ->
-                            MetricRow("${card.nameRu} · ${card.mana}", "×$count")
+            Panel("Кривая стоимости") {
+                Row(Modifier.fillMaxWidth().height(160.dp), Arrangement.spacedBy(6.dp)) {
+                    curve.forEachIndexed { c, n ->
+                        val height by animateFloatAsState(n.toFloat() / curve.max(), label = "bar")
+                        Column(
+                            Modifier.weight(1f).fillMaxHeight().clickable { cost = if (cost == c) null else c },
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text("$n")
+                            Box(Modifier.weight(1f).fillMaxWidth(), Alignment.BottomCenter) {
+                                Box(
+                                    Modifier.fillMaxWidth().fillMaxHeight(height).background(
+                                        if (cost == c) palette[2] else palette[0],
+                                        RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp)
+                                    )
+                                )
+                            }
+                            Text(if (c == 6) "6+" else "$c")
                         }
                     }
                 }
-            }
-        }
-
-        item {
-            Text(
-                "Показатели рассчитаны по каталогу карт и сохранённому составу. " +
-                    "Тактическая эффективность и вероятность победы пока не оцениваются.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.secondary,
-                modifier = Modifier.padding(bottom = 16.dp)
-            )
-        }
-    }
-}
-
-@Composable
-private fun MetricRow(label: String, value: String) {
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(label, color = MaterialTheme.colorScheme.secondary)
-        Text(value, style = MaterialTheme.typography.titleMedium)
-    }
-}
-
-@Composable
-private fun BreakdownCard(title: String, values: Map<String, Int>) {
-    MaterialCard {
-        Column(
-            Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(title, style = MaterialTheme.typography.titleLarge)
-            if (values.isEmpty()) {
-                Text("Нет данных")
-            } else {
-                values.entries.sortedByDescending { it.value }.forEach { (label, count) ->
-                    MetricRow(label, count.toString())
+                val selected = cost
+                if (selected == null) {
+                    Text("Нажмите на столбец, чтобы увидеть карты", style = MaterialTheme.typography.labelSmall)
+                } else {
+                    entries.filter { it.first.mana.coerceIn(0, 6) == selected }
+                        .forEach { Text("${it.second}× ${it.first.nameRu}") }
                 }
             }
         }
+        item {
+            Panel("Шанс раннего хода") {
+                val n = drawn.toInt()
+                val cheap = entries.filter { it.first.mana <= 2 }.sumOf { it.second }
+                var miss = 1.0
+                for (i in 0 until minOf(n, total)) miss *= maxOf(total - cheap - i, 0).toDouble() / (total - i)
+                Text("${((1 - miss) * 100).toInt()}%", style = MaterialTheme.typography.displaySmall, color = palette[0])
+                Text("хотя бы одна карта стоимостью до 2 среди $n взятых (без замен)")
+                Slider(drawn, { drawn = it }, valueRange = 1f..15f, steps = 13)
+            }
+        }
+        item { Donut("Типы карт", group(typeNames) { it.type }) }
+        item { Donut("Стихии", group(elementNames) { it.element }) }
+        item { Donut("Редкость", group(rarityNames) { it.rarity }) }
     }
 }

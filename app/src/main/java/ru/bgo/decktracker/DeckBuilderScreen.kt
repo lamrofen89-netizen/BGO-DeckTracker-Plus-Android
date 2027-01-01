@@ -28,28 +28,27 @@ private const val MAX_TYPES = 80
 fun DeckBuilderScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val all = remember { CardRepository(context).loadCards() }
-    val prefs = remember { context.getSharedPreferences("deck", Context.MODE_PRIVATE) }
-
-    var heroId by remember { mutableStateOf(prefs.getString("hero", null)) }
-    var deck by remember {
-        mutableStateOf(
-            prefs.getString("cards", "").orEmpty().split(",")
-                .filter { ":" in it }
-                .associate { it.substringBefore(":") to it.substringAfter(":").toInt() }
-        )
-    }
+    var active by remember { mutableStateOf(DeckStore.active(context)) }
+    val heroId = active?.hero
+    val deck = active?.cards.orEmpty()
     var search by remember { mutableStateOf("") }
     var onlyDeck by remember { mutableStateOf(deck.isNotEmpty()) }
-    var confirmNew by remember { mutableStateOf(false) }
     var opened by remember { mutableStateOf<Card?>(null) }
 
-    fun save(hero: String?, cards: Map<String, Int>) {
-        heroId = hero
-        deck = cards
-        prefs.edit()
-            .putString("hero", hero)
-            .putString("cards", cards.entries.joinToString(",") { "${it.key}:${it.value}" })
-            .apply()
+    fun save(hero: String, cards: Map<String, Int>) {
+        val current = active
+        active = if (current == null) {
+            DeckStore.add(context, all.firstOrNull { it.id == hero }?.nameRu ?: "Колода", hero, cards)
+        } else {
+            current.copy(cards = cards).also { DeckStore.update(context, it) }
+        }
+    }
+
+    fun startNew() {
+        DeckStore.select(context, null)
+        active = null
+        search = ""
+        onlyDeck = false
     }
 
     fun paste() {
@@ -62,7 +61,8 @@ fun DeckBuilderScreen(modifier: Modifier = Modifier) {
             result.first !in known || !known.containsAll(result.second.keys) ->
                 "В колоде есть карты, которых нет в базе"
             else -> {
-                save(result.first, result.second)
+                val name = all.first { it.id == result.first }.nameRu
+                active = DeckStore.add(context, name, result.first, result.second)
                 search = ""
                 onlyDeck = true
                 "Колода загружена"
@@ -84,14 +84,17 @@ fun DeckBuilderScreen(modifier: Modifier = Modifier) {
     }.sortedWith(compareBy({ it.mana }, { it.nameRu }))
 
     Column(modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Text(
-            hero?.let { "${it.nameRu}: $total из $MIN_CARDS–$MAX_CARDS" } ?: "Выберите героя",
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(vertical = 8.dp)
+        DeckPicker(
+            context, active, { active = it; search = ""; onlyDeck = !it?.cards.isNullOrEmpty() },
+            listOf("Новая колода" to { startNew() }, "Вставить код из буфера" to { paste() })
         )
+        if (hero == null) {
+            Text("Выберите героя", style = MaterialTheme.typography.titleLarge)
+        }
         if (hero != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
+                    modifier = Modifier.fillMaxWidth(),
                     enabled = total in MIN_CARDS..MAX_CARDS,
                     onClick = {
                         // Тот же вид, что у экспорта из игры
@@ -105,15 +108,15 @@ fun DeckBuilderScreen(modifier: Modifier = Modifier) {
                         clipboard.setPrimaryClip(ClipData.newPlainText("BHD1", code))
                         Toast.makeText(context, "Колода скопирована", Toast.LENGTH_SHORT).show()
                     }
-                ) { Text("Копировать колоду") }
-                // Смена героя очищает колоду
-                TextButton(onClick = { confirmNew = true }) { Text("Новая колода") }
-            }
-        }
-        TextButton(onClick = { paste() }) { Text("Вставить код из буфера") }
-        if (hero != null) {
-            if (total < MIN_CARDS) {
-                Text("Добавьте ещё карт: ${MIN_CARDS - total}")
+                ) {
+                    Text(
+                        when {
+                            total < MIN_CARDS -> "${hero.nameRu}: добавьте ещё ${MIN_CARDS - total}"
+                            total > MAX_CARDS -> "Лишних карт: ${total - MAX_CARDS}"
+                            else -> "Копировать колоду ($total)"
+                        }
+                    )
+                }
             }
             PrimaryTabRow(selectedTabIndex = if (onlyDeck) 0 else 1) {
                 Tab(onlyDeck, { onlyDeck = true; search = "" }, text = { Text("В колоде ($total)") })
@@ -153,36 +156,19 @@ fun DeckBuilderScreen(modifier: Modifier = Modifier) {
                         TextButton(
                             enabled = count > 0,
                             onClick = {
-                                save(heroId, if (count == 1) deck - card.id else deck + (card.id to count - 1))
+                                save(hero.id, if (count == 1) deck - card.id else deck + (card.id to count - 1))
                             }
                         ) { Text("−") }
                         Text("$count/${card.maxInDeck}")
                         TextButton(
                             enabled = count < card.maxInDeck && total < MAX_CARDS &&
                                 (count > 0 || deck.size < MAX_TYPES),
-                            onClick = { save(heroId, deck + (card.id to count + 1)) }
+                            onClick = { save(hero.id, deck + (card.id to count + 1)) }
                         ) { Text("+") }
                     }
                 }
             }
         }
-    }
-
-    if (confirmNew) {
-        AlertDialog(
-            onDismissRequest = { confirmNew = false },
-            title = { Text("Начать новую колоду?") },
-            text = { Text("Текущая колода будет удалена.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmNew = false
-                    search = ""
-                    onlyDeck = false
-                    save(null, emptyMap())
-                }) { Text("Удалить") }
-            },
-            dismissButton = { TextButton(onClick = { confirmNew = false }) { Text("Отмена") } }
-        )
     }
 
     opened?.let { CardImageViewer(card = it, onDismiss = { opened = null }) }

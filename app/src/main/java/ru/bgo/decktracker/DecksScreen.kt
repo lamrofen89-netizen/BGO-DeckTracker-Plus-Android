@@ -331,16 +331,7 @@ private fun PublicDecksScreen(onOpenBuilder: () -> Unit) {
                                             Toast.LENGTH_LONG
                                         ).show()
                                     } else {
-                                        context.getSharedPreferences("deck", Context.MODE_PRIVATE)
-                                            .edit()
-                                            .putString("hero", decoded.first.uppercase(Locale.ROOT))
-                                            .putString(
-                                                "cards",
-                                                decoded.second.entries.joinToString(",") {
-                                                    "${it.key.uppercase(Locale.ROOT)}:${it.value}"
-                                                }
-                                            )
-                                            .apply()
+                                        DeckStore.add(context, deck.name, decoded.first.uppercase(Locale.ROOT), decoded.second.mapKeys { it.key.uppercase(Locale.ROOT) })
                                         onOpenBuilder()
                                     }
                                 }) {

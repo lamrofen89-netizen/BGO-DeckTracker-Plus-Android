@@ -176,12 +176,9 @@ fun AccountDecksScreen(onOpenBuilder: () -> Unit) {
                                             .setPrimaryClip(ClipData.newPlainText("BHD1", code))
                                         Toast.makeText(context, "Код скопирован", Toast.LENGTH_SHORT).show()
                                     }) { Text("Копировать код") }
-                                    // Заменяет черновик в конструкторе
+                                    // Сохраняет отдельной колодой и открывает её
                                     TextButton(onClick = {
-                                        context.getSharedPreferences("deck", Context.MODE_PRIVATE).edit()
-                                            .putString("hero", content.first)
-                                            .putString("cards", content.second.entries.joinToString(",") { "${it.key}:${it.value}" })
-                                            .apply()
+                                        DeckStore.add(context, item.optString("name").ifBlank { hero.ifBlank { "Колода" } }, content.first, content.second)
                                         onOpenBuilder()
                                     }) { Text("В конструктор") }
                                 }
