@@ -15,9 +15,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -54,7 +54,6 @@ private val sections = listOf(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
         setContent {
             DeckTrackerApp()
         }
@@ -101,6 +100,11 @@ private fun SectionScreen(
     section: AppSection,
     modifier: Modifier = Modifier
 ) {
+    if (section.title == "Карты") {
+        CardsScreen(modifier = modifier)
+        return
+    }
+
     Surface(
         modifier = modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
@@ -113,25 +117,25 @@ private fun SectionScreen(
             verticalArrangement = Arrangement.Center
         ) {
             Text(
-                text = section.symbol,
+                section.symbol,
                 style = MaterialTheme.typography.displayLarge,
                 color = MaterialTheme.colorScheme.primary
             )
 
             Text(
-                text = section.title,
+                section.title,
                 style = MaterialTheme.typography.headlineMedium,
                 modifier = Modifier.padding(top = 16.dp)
             )
 
             Text(
-                text = section.description,
+                section.description,
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.padding(top = 12.dp)
             )
 
             Text(
-                text = "Раздел находится в разработке",
+                "Раздел находится в разработке",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier.padding(top = 32.dp)
