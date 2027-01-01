@@ -31,32 +31,15 @@ private data class AppSection(
 )
 
 private val sections = listOf(
-    AppSection(
-        title = "Колоды",
-        description = "Создание, импорт и управление колодами.",
-        symbol = "▤"
-    ),
-    AppSection(
-        title = "Карты",
-        description = "Каталог карт, героев и поиск.",
-        symbol = "▦"
-    ),
-    AppSection(
-        title = "Анализ",
-        description = "Статистика, синергии и проверка состава колоды.",
-        symbol = "◫"
-    ),
-    AppSection(
-        title = "Помощник",
-        description = "Рекомендации и помощь в создании колод.",
-        symbol = "✧"
-    )
+    AppSection("Колоды", "Создание, импорт и управление колодами.", "▤"),
+    AppSection("Карты", "Каталог карт, героев и поиск.", "▦"),
+    AppSection("Анализ", "Статистика, синергии и проверка состава колоды.", "◫"),
+    AppSection("Помощник", "Рекомендации и помощь в создании колод.", "✧")
 )
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Тема всегда светлая, поэтому значки системных панелей должны быть тёмными
         val bars = SystemBarStyle.light(
             android.graphics.Color.TRANSPARENT,
             android.graphics.Color.TRANSPARENT
@@ -69,7 +52,6 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun DeckTrackerApp() {
     var selectedSection by rememberSaveable { mutableIntStateOf(0) }
-
     MaterialTheme {
         Scaffold(
             bottomBar = {
@@ -94,50 +76,31 @@ fun DeckTrackerApp() {
 }
 
 @Composable
-private fun SectionScreen(
-    section: AppSection,
-    modifier: Modifier = Modifier
-) {
-    if (section.title == "Колоды") {
-        DecksScreen(modifier = modifier)
-        return
-    }
-
-    if (section.title == "Карты") {
-        CardsScreen(modifier = modifier)
-        return
-    }
-
-    Surface(
-        modifier = modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
-    ) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+private fun SectionScreen(section: AppSection, modifier: Modifier = Modifier) {
+    when (section.title) {
+        "Колоды" -> DecksScreen(modifier = modifier)
+        "Карты" -> CardsScreen(modifier = modifier)
+        "Анализ" -> AnalysisScreen(modifier = modifier)
+        else -> Surface(
+            modifier = modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
         ) {
-            Text(
-                section.symbol,
-                style = MaterialTheme.typography.displayLarge,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Text(
-                section.title,
-                style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.padding(top = 16.dp)
-            )
-            Text(
-                section.description,
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.padding(top = 12.dp)
-            )
-            Text(
-                "Раздел находится в разработке",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.secondary,
-                modifier = Modifier.padding(top = 32.dp)
-            )
+            Column(
+                modifier = Modifier.fillMaxSize().padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(section.symbol, style = MaterialTheme.typography.displayLarge,
+                    color = MaterialTheme.colorScheme.primary)
+                Text(section.title, style = MaterialTheme.typography.headlineMedium,
+                    modifier = Modifier.padding(top = 16.dp))
+                Text(section.description, style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.padding(top = 12.dp))
+                Text("Раздел находится в разработке",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.padding(top = 32.dp))
+            }
         }
     }
 }
