@@ -127,7 +127,8 @@ private fun fetchPublicDecks(): List<PublicDeck> {
         if (status !in 200..299) {
             throw IllegalStateException("Сервер ответил HTTP $status")
         }
-        return parsePublicDecks(body)
+        // Одинаковые колоды (один код) показываем одной строкой, как на сайте
+        return parsePublicDecks(body).distinctBy { it.code.ifBlank { "id:${it.id}" } }
     } finally {
         connection.disconnect()
     }

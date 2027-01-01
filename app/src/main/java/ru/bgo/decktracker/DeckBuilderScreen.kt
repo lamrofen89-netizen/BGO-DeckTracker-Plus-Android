@@ -39,7 +39,8 @@ fun DeckBuilderScreen(modifier: Modifier = Modifier) {
         )
     }
     var search by remember { mutableStateOf("") }
-    var onlyDeck by remember { mutableStateOf(false) }
+    var onlyDeck by remember { mutableStateOf(deck.isNotEmpty()) }
+    var confirmNew by remember { mutableStateOf(false) }
     var opened by remember { mutableStateOf<Card?>(null) }
 
     fun save(hero: String?, cards: Map<String, Int>) {
@@ -63,6 +64,7 @@ fun DeckBuilderScreen(modifier: Modifier = Modifier) {
             else -> {
                 save(result.first, result.second)
                 search = ""
+                onlyDeck = true
                 "Колода загружена"
             }
         }
@@ -105,15 +107,19 @@ fun DeckBuilderScreen(modifier: Modifier = Modifier) {
                     }
                 ) { Text("Копировать колоду") }
                 // Смена героя очищает колоду
-                TextButton(onClick = { save(null, emptyMap()) }) { Text("Новая колода") }
+                TextButton(onClick = { confirmNew = true }) { Text("Новая колода") }
             }
-            FilterChip(
-                selected = onlyDeck,
-                onClick = { onlyDeck = !onlyDeck },
-                label = { Text("Только в колоде") }
-            )
         }
         TextButton(onClick = { paste() }) { Text("Вставить код из буфера") }
+        if (hero != null) {
+            if (total < MIN_CARDS) {
+                Text("Добавьте ещё карт: ${MIN_CARDS - total}")
+            }
+            PrimaryTabRow(selectedTabIndex = if (onlyDeck) 0 else 1) {
+                Tab(onlyDeck, { onlyDeck = true; search = "" }, text = { Text("В колоде ($total)") })
+                Tab(!onlyDeck, { onlyDeck = false }, text = { Text("Добавить карты") })
+            }
+        }
         OutlinedTextField(
             value = search,
             onValueChange = { search = it },
@@ -160,6 +166,23 @@ fun DeckBuilderScreen(modifier: Modifier = Modifier) {
                 }
             }
         }
+    }
+
+    if (confirmNew) {
+        AlertDialog(
+            onDismissRequest = { confirmNew = false },
+            title = { Text("Начать новую колоду?") },
+            text = { Text("Текущая колода будет удалена.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmNew = false
+                    search = ""
+                    onlyDeck = false
+                    save(null, emptyMap())
+                }) { Text("Удалить") }
+            },
+            dismissButton = { TextButton(onClick = { confirmNew = false }) { Text("Отмена") } }
+        )
     }
 
     opened?.let { CardImageViewer(card = it, onDismiss = { opened = null }) }
