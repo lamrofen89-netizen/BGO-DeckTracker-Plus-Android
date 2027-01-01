@@ -1,6 +1,7 @@
 package ru.bgo.decktracker
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,6 +44,7 @@ fun CardsScreen(modifier: Modifier = Modifier) {
     var search by remember { mutableStateOf("") }
     var selectedType by remember { mutableStateOf("all") }
     var selectedElement by remember { mutableStateOf("all") }
+    var openedCardId by rememberSaveable { mutableStateOf<String?>(null) }
 
     if (cards == null) {
         Column(modifier = modifier.padding(24.dp)) {
@@ -177,7 +180,10 @@ fun CardsScreen(modifier: Modifier = Modifier) {
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(
                                     MaterialTheme.colorScheme.surfaceVariant
-                                ),
+                                )
+                                .clickable(enabled = card.imageUrl.isNotBlank()) {
+                                    openedCardId = card.id
+                                },
                             contentAlignment = Alignment.Center
                         ) {
                             if (card.imageUrl.isNotBlank()) {
@@ -230,5 +236,9 @@ fun CardsScreen(modifier: Modifier = Modifier) {
                 }
             }
         }
+    }
+
+    cards.firstOrNull { it.id == openedCardId }?.let { card ->
+        CardImageViewer(card = card, onDismiss = { openedCardId = null })
     }
 }

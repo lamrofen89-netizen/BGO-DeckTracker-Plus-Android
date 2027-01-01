@@ -100,6 +100,11 @@ private fun SectionScreen(
     section: AppSection,
     modifier: Modifier = Modifier
 ) {
+    if (section.title == "Колоды") {
+        DeckBuilderScreen(modifier = modifier)
+        return
+    }
+
     if (section.title == "Карты") {
         CardsScreen(modifier = modifier)
         return
