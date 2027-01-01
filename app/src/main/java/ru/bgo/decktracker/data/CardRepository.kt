@@ -36,6 +36,7 @@ class CardRepository(private val context: Context) {
                 set = item.getString("set"),
                 mana = item.getInt("mana"),
                 maxInDeck = item.getInt("maxInDeck"),
+                imageUrl = item.optString("image_url"),
                 deckElements = deckElements
             )
         }

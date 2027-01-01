@@ -11,5 +11,6 @@ data class Card(
     val set: String,
     val mana: Int,
     val maxInDeck: Int,
+    val imageUrl: String,
     val deckElements: List<String> = emptyList()
 )

@@ -1,13 +1,16 @@
 package ru.bgo.decktracker
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,9 +20,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import ru.bgo.decktracker.data.CardRepository
 
 @Composable
@@ -148,6 +155,7 @@ fun CardsScreen(modifier: Modifier = Modifier) {
 
         LazyColumn(
             modifier = Modifier
+                .fillMaxWidth()
                 .weight(1f)
                 .padding(top = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -157,34 +165,67 @@ fun CardsScreen(modifier: Modifier = Modifier) {
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Text(
-                            card.nameRu,
-                            style = MaterialTheme.typography.titleMedium
-                        )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(width = 104.dp, height = 144.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(
+                                    MaterialTheme.colorScheme.surfaceVariant
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (card.imageUrl.isNotBlank()) {
+                                AsyncImage(
+                                    model = card.imageUrl,
+                                    contentDescription = card.nameRu,
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Crop
+                                )
+                            } else {
+                                Text(
+                                    "Нет\nизображения",
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
+                        }
 
-                        Text(
-                            card.nameEn,
-                            style = MaterialTheme.typography.bodySmall
-                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                card.nameRu,
+                                style = MaterialTheme.typography.titleMedium
+                            )
 
-                        Text(
-                            "Стоимость: ${card.mana} · " +
-                                "Редкость: ${card.rarity}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.padding(top = 6.dp)
-                        )
+                            Text(
+                                card.nameEn,
+                                style = MaterialTheme.typography.bodySmall
+                            )
 
-                        Text(
-                            "Тип: ${card.type} · Стихия: ${card.element}",
-                            style = MaterialTheme.typography.bodySmall
-                        )
+                            Text(
+                                "Стоимость: ${card.mana} · Редкость: ${card.rarity}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.padding(top = 6.dp)
+                            )
 
-                        Text(
-                            "ID: ${card.id}",
-                            style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.padding(top = 4.dp)
-                        )
+                            Text(
+                                "Тип: ${card.type} · Стихия: ${card.element}",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+
+                            Text(
+                                "ID: ${card.id}",
+                                style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
+                        }
                     }
                 }
             }
