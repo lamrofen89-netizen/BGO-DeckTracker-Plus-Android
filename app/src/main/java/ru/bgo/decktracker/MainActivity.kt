@@ -54,17 +54,13 @@ private val sections = listOf(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent {
-            DeckTrackerApp()
-        }
+        setContent { DeckTrackerApp() }
     }
 }
 
 @Composable
 fun DeckTrackerApp() {
-    var selectedSection by rememberSaveable {
-        mutableIntStateOf(0)
-    }
+    var selectedSection by rememberSaveable { mutableIntStateOf(0) }
 
     MaterialTheme {
         Scaffold(
@@ -73,15 +69,9 @@ fun DeckTrackerApp() {
                     sections.forEachIndexed { index, section ->
                         NavigationBarItem(
                             selected = selectedSection == index,
-                            onClick = {
-                                selectedSection = index
-                            },
-                            icon = {
-                                Text(section.symbol)
-                            },
-                            label = {
-                                Text(section.title)
-                            }
+                            onClick = { selectedSection = index },
+                            icon = { Text(section.symbol) },
+                            label = { Text(section.title) }
                         )
                     }
                 }
@@ -101,7 +91,7 @@ private fun SectionScreen(
     modifier: Modifier = Modifier
 ) {
     if (section.title == "Колоды") {
-        DeckBuilderScreen(modifier = modifier)
+        DecksScreen(modifier = modifier)
         return
     }
 
@@ -115,9 +105,7 @@ private fun SectionScreen(
         color = MaterialTheme.colorScheme.background
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(24.dp),
+            modifier = Modifier.fillMaxSize().padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
@@ -126,19 +114,16 @@ private fun SectionScreen(
                 style = MaterialTheme.typography.displayLarge,
                 color = MaterialTheme.colorScheme.primary
             )
-
             Text(
                 section.title,
                 style = MaterialTheme.typography.headlineMedium,
                 modifier = Modifier.padding(top = 16.dp)
             )
-
             Text(
                 section.description,
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.padding(top = 12.dp)
             )
-
             Text(
                 "Раздел находится в разработке",
                 style = MaterialTheme.typography.bodyMedium,
