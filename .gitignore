@@ -6,3 +6,8 @@ local.properties
 .externalNativeBuild/
 .cxx/
 .DS_Store
+
+# Android signing keys
+keystore/
+*.jks
+*.p12

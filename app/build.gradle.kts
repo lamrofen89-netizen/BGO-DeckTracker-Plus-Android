@@ -3,6 +3,10 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val signingPassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+val signingFile = rootProject.file("app/keystore/srhd.p12")
+val hasSigningKey = signingPassword != null && signingFile.exists()
+
 android {
     namespace = "ru.bgo.decktracker"
     compileSdk = 37
@@ -13,6 +17,26 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.2.0"
+    }
+
+    signingConfigs {
+        if (hasSigningKey) {
+            create("release") {
+                storeFile = signingFile
+                storePassword = signingPassword
+                keyAlias = "srhd"
+                keyPassword = signingPassword
+                storeType = "pkcs12"
+            }
+        }
+    }
+
+    buildTypes {
+        getByName("debug") {
+            if (hasSigningKey) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
     }
 
     buildFeatures {
