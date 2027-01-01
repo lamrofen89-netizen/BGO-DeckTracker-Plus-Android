@@ -140,7 +140,7 @@ fun DecksScreen(modifier: Modifier = Modifier) {
 
     Column(modifier.fillMaxSize()) {
         PrimaryTabRow(selectedTabIndex = tab) {
-            listOf("Моя колода", "Публичные").forEachIndexed { index, title ->
+            listOf("Моя колода", "Публичные", "С аккаунта").forEachIndexed { index, title ->
                 Tab(
                     selected = tab == index,
                     onClick = { tab = index },
@@ -149,10 +149,10 @@ fun DecksScreen(modifier: Modifier = Modifier) {
             }
         }
 
-        if (tab == 0) {
-            DeckBuilderScreen()
-        } else {
-            PublicDecksScreen(onOpenBuilder = { tab = 0 })
+        when (tab) {
+            0 -> DeckBuilderScreen()
+            1 -> PublicDecksScreen(onOpenBuilder = { tab = 0 })
+            else -> AccountDecksScreen(onOpenBuilder = { tab = 0 })
         }
     }
 }
