@@ -1,5 +1,7 @@
 package ru.bgo.decktracker
 
+import ru.bgo.decktracker.collection.CollectionImportScreen
+
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -34,7 +36,7 @@ private val sections = listOf(
     AppSection("Колоды", "Создание, импорт и управление колодами.", "▤"),
     AppSection("Карты", "Каталог карт, героев и поиск.", "▦"),
     AppSection("Анализ", "Статистика, синергии и проверка состава колоды.", "◫"),
-    AppSection("Помощник", "Рекомендации и помощь в создании колод.", "✧")
+    AppSection("Помощник", "Импорт скриншотов личной коллекции.", "✧")
 )
 
 class MainActivity : ComponentActivity() {
@@ -81,6 +83,7 @@ private fun SectionScreen(section: AppSection, modifier: Modifier = Modifier) {
         "Колоды" -> DecksScreen(modifier = modifier)
         "Карты" -> CardsScreen(modifier = modifier)
         "Анализ" -> AnalysisScreen(modifier = modifier)
+        "Помощник" -> CollectionImportScreen(modifier = modifier)
         else -> Surface(
             modifier = modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background
