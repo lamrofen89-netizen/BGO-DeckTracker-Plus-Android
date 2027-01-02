@@ -176,28 +176,103 @@ fun scanScreenshots(
     try {
         check(api.init(prepareModel(context).absolutePath, "rus")) { "OCR не запустился" }
         api.setPageSegMode(TessBaseAPI.PageSegMode.PSM_SINGLE_LINE)
-        return files.mapIndexed { index, file ->
+        // BGO_OCR_DIAGNOSTIC_BEGIN
+        val diagnostic = StringBuilder()
+        diagnostic.appendLine("BGO COLLECTION OCR DIAGNOSTIC")
+        diagnostic.appendLine("Started: ${java.util.Date()}")
+        diagnostic.appendLine("Input screenshots: ${files.size}")
+        diagnostic.appendLine("Catalog entries (non-heroes): ${names.size}")
+        diagnostic.appendLine("Tesseract language: rus")
+        diagnostic.appendLine("Page segmentation mode: PSM_SINGLE_LINE")
+        diagnostic.appendLine("==================================================")
+
+        val results = files.mapIndexed { index, file ->
             onProgress(index + 1)
+            diagnostic.appendLine()
+            diagnostic.appendLine("################ IMAGE ${index + 1}/${files.size} ################")
+            diagnostic.appendLine("File: ${file.name}")
+            diagnostic.appendLine("Path: ${file.absolutePath}")
             val image = BitmapFactory.decodeFile(file.absolutePath)
-                ?: return@mapIndexed PageScan(emptyMap(), 0, 0)
+            if (image == null) {
+                diagnostic.appendLine("BITMAP: DECODE FAILED")
+                return@mapIndexed PageScan(emptyMap(), 0, 0)
+            }
+            diagnostic.appendLine("Image dimensions: ${image.width}x${image.height}")
             val slots = findSlots(image)
+            diagnostic.appendLine("Detected card positions: ${slots.size}")
             val found = mutableMapOf<String, Int>()
             var read = 0
-            for (slot in slots) {
-                val strip = nameStrip(image, slot) ?: continue
-                api.setImage(strip)
-                val card = match(api.getUTF8Text().orEmpty().trim(), names)
+            for ((slotIndex, slot) in slots.withIndex()) {
+                diagnostic.appendLine()
+                diagnostic.appendLine("---- SLOT ${slotIndex + 1}/${slots.size} ----")
+                diagnostic.appendLine("Diamond group center: x=${slot.x}, y=${slot.y}")
+                diagnostic.appendLine("Blue diamonds (owned copies): ${slot.copies}")
+                diagnostic.appendLine("Diamonds in group: ${slot.size}")
+                val strip = nameStrip(image, slot)
+                if (strip == null) {
+                    diagnostic.appendLine("Crop: FAILED (invalid crop bounds)")
+                    continue
+                }
+                val rawText: String
+                try {
+                    api.setImage(strip)
+                    rawText = api.getUTF8Text().orEmpty().trim()
+                } catch (error: Exception) {
+                    diagnostic.appendLine("Tesseract error: ${error.javaClass.simpleName}: ${error.message}")
+                    strip.recycle()
+                    api.clear()
+                    continue
+                }
+                val normalizedText = normalize(
+                    rawText.split(' ').filter { it.length > 1 }.joinToString("")
+                )
+                val card = match(rawText, names)
+                diagnostic.appendLine("OCR raw text: ${rawText.replace("\\n", " | ")}")
+                diagnostic.appendLine("OCR normalized text: $normalizedText")
+                if (card == null) {
+                    diagnostic.appendLine("Catalog match: NOT FOUND")
+                } else {
+                    read++
+                    diagnostic.appendLine("Catalog match: FOUND")
+                    diagnostic.appendLine("Matched card ID: ${card.id}")
+                    diagnostic.appendLine("Matched card name: ${card.nameRu}")
+                    if (slot.copies > 0) {
+                        val copies = slot.copies.coerceAtMost(maxOf(card.maxInDeck, 1))
+                        found[card.id] = copies
+                        diagnostic.appendLine("Copies written to result: $copies")
+                        if (copies != slot.copies) {
+                            diagnostic.appendLine("WARNING: copies capped by maxInDeck=${card.maxInDeck}")
+                        }
+                    } else {
+                        diagnostic.appendLine("Copies written to result: 0 (no blue diamonds)")
+                    }
+                }
                 api.clear()
                 strip.recycle()
-                if (card != null) {
-                    read++
-                    // Карты без синих ромбиков прочитаны, но в коллекцию не входят
-                    if (slot.copies > 0) found[card.id] = slot.copies.coerceAtMost(maxOf(card.maxInDeck, 1))
-                }
             }
             image.recycle()
+            diagnostic.appendLine()
+            diagnostic.appendLine("Image summary: detected=${slots.size}, recognized=$read, " +
+                "unique collection cards=${found.size}, copies=${found.values.sum()}")
             PageScan(found, slots.size, read)
         }
+
+        diagnostic.appendLine()
+        diagnostic.appendLine("################ FINAL SUMMARY ################")
+        diagnostic.appendLine("Images processed: ${results.size}")
+        diagnostic.appendLine("Detected positions total: ${results.sumOf { it.seen }}")
+        diagnostic.appendLine("Recognized names total: ${results.sumOf { it.read }}")
+        diagnostic.appendLine("Unique cards in merged result: ${results.flatMap { it.found.keys }.distinct().size}")
+        diagnostic.appendLine("Copies in merged per-page results: ${results.sumOf { it.found.values.sum() }}")
+        diagnostic.appendLine("==================================================")
+        try {
+            val filename = ScannerDiagnosticLog.save(context, diagnostic.toString())
+            android.util.Log.i("BGO_OCR", "Diagnostic report saved to Downloads/$filename")
+        } catch (error: Exception) {
+            android.util.Log.e("BGO_OCR", "Could not save diagnostic report to Downloads", error)
+        }
+        return results
+        // BGO_OCR_DIAGNOSTIC_END
     } finally {
         api.recycle()
     }
