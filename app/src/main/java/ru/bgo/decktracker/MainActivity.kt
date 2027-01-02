@@ -83,7 +83,7 @@ private fun SectionScreen(section: AppSection, modifier: Modifier = Modifier) {
         "Колоды" -> DecksScreen(modifier = modifier)
         "Карты" -> CardsScreen(modifier = modifier)
         "Анализ" -> AnalysisScreen(modifier = modifier)
-        "Помощник" -> CollectionImportScreen(modifier = modifier)
+        "Помощник" -> ru.bgo.decktracker.collection.AssistantScreen(modifier = modifier)
         else -> Surface(
             modifier = modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background

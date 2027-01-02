@@ -91,8 +91,7 @@ fun CollectionImportScreen(modifier: Modifier = Modifier) {
 
         Text(
             "Выбери скриншоты раздела «Карты». " +
-                "На первом этапе приложение только сохранит изображения. " +
-                "Распознавание карт будет добавлено позже.",
+                "Затем откройте вкладку «Коллекция» и нажмите «Распознать».",
             style = MaterialTheme.typography.bodyMedium
         )
 

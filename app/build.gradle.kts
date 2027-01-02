@@ -75,6 +75,9 @@ dependencies {
     implementation("io.coil-kt.coil3:coil-compose:3.3.0")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.3.0")
 
+    // OCR скриншотов коллекции
+    implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
+
     // Debug tools
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
