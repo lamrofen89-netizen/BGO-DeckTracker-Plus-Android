@@ -15,11 +15,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import ru.bgo.decktracker.collection.CollectionStore
 import ru.bgo.decktracker.data.Card
 import ru.bgo.decktracker.data.CardRepository
 import ru.bgo.decktracker.data.DeckCode
 
-// Правила из cards.json (deckRules)
+// Rules from cards.json (deckRules)
 private const val MIN_CARDS = 40
 private const val MAX_CARDS = 60
 private const val MAX_TYPES = 80
@@ -28,6 +29,9 @@ private const val MAX_TYPES = 80
 fun DeckBuilderScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val all = remember { CardRepository(context).loadCards() }
+    val collectionStore = remember(context) { CollectionStore(context) }
+    var ownedCounts by remember { mutableStateOf(collectionStore.snapshot()) }
+    var onlyOwned by remember { mutableStateOf(false) }
     var active by remember { mutableStateOf(DeckStore.active(context)) }
     val heroId = active?.hero
     val deck = active?.cards.orEmpty()
@@ -78,7 +82,8 @@ fun DeckBuilderScreen(modifier: Modifier = Modifier) {
             card.type == "hero"
         } else {
             card.type != "hero" && card.element in hero.deckElements &&
-                (!onlyDeck || card.id in deck)
+                (!onlyDeck || card.id in deck) &&
+                (!onlyOwned || (ownedCounts[card.id] ?: 0) > 0)
         }
         fits && (card.nameRu.contains(search.trim(), true) || card.nameEn.contains(search.trim(), true))
     }.sortedWith(compareBy({ it.mana }, { it.nameRu }))
@@ -97,7 +102,6 @@ fun DeckBuilderScreen(modifier: Modifier = Modifier) {
                     modifier = Modifier.fillMaxWidth(),
                     enabled = total in MIN_CARDS..MAX_CARDS,
                     onClick = {
-                        // Тот же вид, что у экспорта из игры
                         val list = all.filter { it.id in deck }
                             .sortedWith(compareBy({ it.mana }, { it.nameRu }))
                             .joinToString("\n") { "# ${deck[it.id]}x (${it.mana}) ${it.nameRu}" }
@@ -121,6 +125,20 @@ fun DeckBuilderScreen(modifier: Modifier = Modifier) {
             PrimaryTabRow(selectedTabIndex = if (onlyDeck) 0 else 1) {
                 Tab(onlyDeck, { onlyDeck = true; search = "" }, text = { Text("В колоде ($total)") })
                 Tab(!onlyDeck, { onlyDeck = false }, text = { Text("Добавить карты") })
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("Только мои карты")
+                Switch(
+                    checked = onlyOwned,
+                    onCheckedChange = { enabled ->
+                        onlyOwned = enabled
+                        if (enabled) onlyDeck = false
+                    }
+                )
             }
         }
         OutlinedTextField(
@@ -153,6 +171,12 @@ fun DeckBuilderScreen(modifier: Modifier = Modifier) {
                         modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
                     )
                     if (hero != null) {
+                        if (onlyOwned) {
+                            Text(
+                                "Есть: ${ownedCounts[card.id] ?: 0}",
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
                         TextButton(
                             enabled = count > 0,
                             onClick = {

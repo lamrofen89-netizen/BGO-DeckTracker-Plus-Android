@@ -1,6 +1,5 @@
 package ru.bgo.decktracker.collection
 
-import android.content.Context
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -32,16 +31,17 @@ fun AssistantScreen(modifier: Modifier = Modifier) {
 private fun CollectionList() {
     val context = LocalContext.current
     val cards = remember { CardRepository(context).loadCards().filter { it.type != "hero" } }
-    val prefs = remember { context.getSharedPreferences("collection", Context.MODE_PRIVATE) }
-    var owned by remember { mutableStateOf(cards.associate { it.id to prefs.getInt(it.id, 0) }) }
+    val store = remember(context) { CollectionStore(context) }
+    var owned by remember { mutableStateOf(store.snapshot()) }
     var search by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     fun set(id: String, count: Int) {
-        owned = owned + (id to count)
-        prefs.edit().putInt(id, count).apply()
+        val safeCount = count.coerceAtLeast(0)
+        store.setCount(id, safeCount)
+        owned = owned + (id to safeCount)
     }
 
     fun scan() = scope.launch {
@@ -56,24 +56,26 @@ private fun CollectionList() {
             }
         }
         result.onSuccess { pages ->
-            val found = pages.flatMap { it.found.entries }.groupBy({ it.key }, { it.value })
-            // Свежий скриншот заменяет прежнее число копий
-            found.forEach { (id, counts) -> set(id, counts.max()) }
+            val updated = withContext(Dispatchers.IO) {
+                store.applyScan(pages)
+                store.snapshot()
+            }
+            owned = updated
             status = "Карт на скриншотах: ${pages.sumOf { it.seen }}, распознано названий: " +
-                "${pages.sumOf { it.read }}"
+                "${pages.sumOf { it.read }}, обновлено карт: ${pages.flatMap { it.found.keys }.distinct().size}"
         }.onFailure { status = "Ошибка: ${it.message}" }
         busy = false
     }
 
-    // Без поиска показываем свою коллекцию, с поиском — всю базу для ручного добавления
     val query = search.trim()
     val shown = cards.filter {
         if (query.isEmpty()) (owned[it.id] ?: 0) > 0 else it.nameRu.contains(query, true)
     }.sortedWith(compareBy({ it.element }, { it.mana }, { it.nameRu }))
     val unique = owned.values.count { it > 0 }
+    val totalCopies = owned.values.sum()
 
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Собрано $unique из ${cards.size} · копий: ${owned.values.sum()}")
+        Text("Собрано $unique из ${cards.size} · копий: $totalCopies")
         LinearProgressIndicator(
             progress = { unique.toFloat() / cards.size.coerceAtLeast(1) },
             modifier = Modifier.fillMaxWidth()
@@ -94,12 +96,13 @@ private fun CollectionList() {
                 val count = owned[card.id] ?: 0
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("(${card.mana}) ${card.nameRu}", Modifier.weight(1f))
-                    TextButton(onClick = { set(card.id, count - 1) }, enabled = count > 0 && !busy) { Text("−") }
-                    Text("$count/${card.maxInDeck}")
-                    TextButton(
-                        onClick = { set(card.id, count + 1) },
-                        enabled = count < card.maxInDeck && !busy
-                    ) { Text("+") }
+                    TextButton(onClick = { set(card.id, count - 1) }, enabled = count > 0 && !busy) {
+                        Text("−")
+                    }
+                    Text("$count")
+                    TextButton(onClick = { set(card.id, count + 1) }, enabled = !busy) {
+                        Text("+")
+                    }
                 }
             }
         }

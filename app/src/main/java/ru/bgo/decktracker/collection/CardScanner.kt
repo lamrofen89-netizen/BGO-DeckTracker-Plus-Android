@@ -132,11 +132,11 @@ private fun findSlots(image: Bitmap): List<Slot> {
     val slots = groups.map { g ->
         Slot((g.first().x + g.last().x) / 2, g.first().y, g.count { it.blue }, g.size)
     }
-    // Настоящий ряд карт — где на одной высоте минимум две тройки ромбиков
-    val rows = slots.filter { it.size >= 3 }
-    // Серая группа без синих считается картой, только если в ней не меньше трёх ромбиков
+    // Ряд карт определяют группы с синими ромбиками: одни серые пятна ряд не образуют
+    val rows = slots.filter { it.size >= 3 && it.copies > 0 }
     return slots.filter { slot ->
-        (slot.copies > 0 || slot.size >= 3) && rows.count { kotlin.math.abs(it.y - slot.y) <= 6 * scale } >= 2
+        (slot.copies > 0 || slot.size in 3..5) &&
+            rows.any { kotlin.math.abs(it.y - slot.y) <= 6 * scale }
     }.sortedWith(compareBy({ it.y }, { it.x }))
 }
 
@@ -237,7 +237,7 @@ fun scanScreenshots(
                     diagnostic.appendLine("Matched card ID: ${card.id}")
                     diagnostic.appendLine("Matched card name: ${card.nameRu}")
                     if (slot.copies > 0) {
-                        val copies = slot.copies.coerceAtMost(maxOf(card.maxInDeck, 1))
+                        val copies = slot.copies
                         found[card.id] = copies
                         diagnostic.appendLine("Copies written to result: $copies")
                         if (copies != slot.copies) {
